@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use std::time::Duration;
 
 fn base() -> String {
-    std::env::var("WHISPRFY_MISTRAL_URL").unwrap_or_else(|_| "https://api.mistral.ai".into())
+    std::env::var("WHISPREPLY_MISTRAL_URL").unwrap_or_else(|_| "https://api.mistral.ai".into())
 }
 
 pub fn agent(timeout: Option<Duration>) -> ureq::Agent {
@@ -18,7 +18,7 @@ pub fn agent(timeout: Option<Duration>) -> ureq::Agent {
         .timeout_connect(Some(Duration::from_secs(8)))
         .timeout_global(timeout)
         .http_status_as_error(false)
-        .user_agent("whisprfy")
+        .user_agent("whispreply")
         .build()
         .into()
 }
@@ -59,7 +59,7 @@ fn bias_terms(words: &[String]) -> Vec<&str> {
 }
 
 pub fn transcribe(key: &str, model: &str, wav: &[u8], lang: &str, words: &[String]) -> Result<String, String> {
-    let b = "whisprfy-7d1f0c9e4b8a4e5f";
+    let b = "whispreply-7d1f0c9e4b8a4e5f";
     let mut body = Vec::with_capacity(wav.len() + 1024);
     field(&mut body, b, "model", model);
     if !lang.is_empty() {

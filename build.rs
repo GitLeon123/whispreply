@@ -5,9 +5,9 @@ fn main() {
     slint_build::compile_with_config("ui/app.slint", cfg).expect("slint");
 
     winresource::WindowsResource::new()
-        .set_icon("assets/whisprfy.ico")
-        .set("ProductName", "Whisprfy")
-        .set("FileDescription", "Whisprfy")
+        .set_icon("assets/whispreply.ico")
+        .set("ProductName", "Whispreply")
+        .set("FileDescription", "Whispreply")
         .set_manifest_file("assets/app.manifest")
         .compile()
         .expect("resources");
@@ -30,7 +30,7 @@ fn main() {
         .define("CMAKE_MSVC_RUNTIME_LIBRARY", "MultiThreaded")
         .define("CMAKE_POLICY_DEFAULT_CMP0091", "NEW")
         .define("GGML_VULKAN", "ON")
-        .build_target("whisprfy_engine")
+        .build_target("whispreply_engine")
         .build();
 
     let mut libs = Vec::new();

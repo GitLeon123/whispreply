@@ -2,25 +2,25 @@
 ; makensis -DVERSION=1.0.0 -DSTAGE=<folder> -DOUT=<file> setup.nsi
 Unicode true
 !include MUI2.nsh
-!define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Whisprfy"
+!define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Whispreply"
 
-Name "Whisprfy"
+Name "Whispreply"
 OutFile "${OUT}"
 RequestExecutionLevel user
-InstallDir "$LOCALAPPDATA\Programs\Whisprfy"
+InstallDir "$LOCALAPPDATA\Programs\Whispreply"
 InstallDirRegKey HKCU "${KEY}" "InstallLocation"
 SetCompressor /SOLID lzma
 ManifestDPIAware true
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey /LANG=0 "ProductName" "Whisprfy"
-VIAddVersionKey /LANG=0 "FileDescription" "Whisprfy Setup"
+VIAddVersionKey /LANG=0 "ProductName" "Whispreply"
+VIAddVersionKey /LANG=0 "FileDescription" "Whispreply Setup"
 VIAddVersionKey /LANG=0 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=0 "ProductVersion" "${VERSION}"
 VIAddVersionKey /LANG=0 "LegalCopyright" ""
 
-!define MUI_ICON "..\assets\whisprfy.ico"
-!define MUI_UNICON "..\assets\whisprfy.ico"
-!define MUI_FINISHPAGE_RUN "$INSTDIR\Whisprfy.exe"
+!define MUI_ICON "..\assets\whispreply.ico"
+!define MUI_UNICON "..\assets\whispreply.ico"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\Whispreply.exe"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -31,11 +31,11 @@ VIAddVersionKey /LANG=0 "LegalCopyright" ""
 
 ; A running copy locks its exe. Settings are saved on every change, so ending it loses nothing.
 !macro CloseApp
-  ${If} ${FileExists} "$INSTDIR\Whisprfy.exe"
+  ${If} ${FileExists} "$INSTDIR\Whispreply.exe"
     ClearErrors
-    Delete "$INSTDIR\Whisprfy.exe"
+    Delete "$INSTDIR\Whispreply.exe"
     ${If} ${Errors}
-      nsExec::Exec 'taskkill /F /IM Whisprfy.exe'
+      nsExec::Exec 'taskkill /F /IM Whispreply.exe'
       Pop $0
       Sleep 800
     ${EndIf}
@@ -45,13 +45,13 @@ VIAddVersionKey /LANG=0 "LegalCopyright" ""
 Section
   !insertmacro CloseApp
   SetOutPath "$INSTDIR"
-  File "${STAGE}\Whisprfy.exe"
+  File "${STAGE}\Whispreply.exe"
   File "${STAGE}\Lizenzen.txt"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\Whisprfy.lnk" "$INSTDIR\Whisprfy.exe"
-  WriteRegStr HKCU "${KEY}" "DisplayName" "Whisprfy"
+  CreateShortcut "$SMPROGRAMS\Whispreply.lnk" "$INSTDIR\Whispreply.exe"
+  WriteRegStr HKCU "${KEY}" "DisplayName" "Whispreply"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Whisprfy.exe"
+  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Whispreply.exe"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
@@ -62,19 +62,19 @@ SectionEnd
 
 Section "Uninstall"
   !insertmacro CloseApp
-  Delete "$INSTDIR\Whisprfy.exe"
+  Delete "$INSTDIR\Whispreply.exe"
   Delete "$INSTDIR\Lizenzen.txt"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
-  Delete "$SMPROGRAMS\Whisprfy.lnk"
+  Delete "$SMPROGRAMS\Whispreply.lnk"
   ; only our own autostart entry, a portable copy may have set another path
-  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Whisprfy"
-  ${If} $0 == '"$INSTDIR\Whisprfy.exe" --hidden'
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Whisprfy"
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Whispreply"
+  ${If} $0 == '"$INSTDIR\Whispreply.exe" --hidden'
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Whispreply"
   ${EndIf}
   DeleteRegKey HKCU "${KEY}"
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Auch Einstellungen, Verlauf und geladene Modelle löschen?" /SD IDNO IDNO keep
-    RMDir /r "$APPDATA\Whisprfy"
-    RMDir /r "$LOCALAPPDATA\Whisprfy"
+    RMDir /r "$APPDATA\Whispreply"
+    RMDir /r "$LOCALAPPDATA\Whispreply"
   keep:
 SectionEnd

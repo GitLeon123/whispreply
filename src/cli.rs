@@ -1,8 +1,8 @@
 //! Command line for checks without microphone and window:
-//!   whisprfy --transcribe a.wav [b.wav ...] [--mistral] [--cpu] [--strong|--light|--off] [--app Discord.exe]
-//!   whisprfy --clean "raw text"
-//!   whisprfy --download ggml-base-q5_1.bin
-//!   whisprfy --demo
+//!   whispreply --transcribe a.wav [b.wav ...] [--mistral] [--cpu] [--strong|--light|--off] [--app Discord.exe]
+//!   whispreply --clean "raw text"
+//!   whispreply --download ggml-base-q5_1.bin
+//!   whispreply --demo
 use crate::settings::*;
 use crate::worker::{Models, Request};
 use crate::{audio, cleanup, engine};

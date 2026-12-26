@@ -115,7 +115,7 @@ impl Default for Settings {
             tone_chat: Tone::Casual,
             tone_mail: Tone::Formal,
             tone_other: Tone::Formal,
-            prompt_level: Cleanup::Medium,
+            prompt_level: Cleanup::Light,
             prompt_apps: crate::prompts::DEFAULT_APPS.into(),
             language: String::new(),
             microphone: String::new(),
@@ -140,8 +140,8 @@ fn portable() -> Option<PathBuf> {
 }
 
 fn env_dir(var: &str) -> PathBuf {
-    let home = std::env::var_os("WHISPRFY_HOME").map(PathBuf::from).map(|h| h.join("Whisprfy"));
-    let dir = home.or_else(portable).unwrap_or_else(|| PathBuf::from(std::env::var_os(var).unwrap_or_default()).join("Whisprfy"));
+    let home = std::env::var_os("WHISPREPLY_HOME").map(PathBuf::from).map(|h| h.join("Whispreply"));
+    let dir = home.or_else(portable).unwrap_or_else(|| PathBuf::from(std::env::var_os(var).unwrap_or_default()).join("Whispreply"));
     let _ = fs::create_dir_all(&dir);
     dir
 }
@@ -152,7 +152,7 @@ pub fn config_dir() -> PathBuf {
 
 /// Models are large, so they live in the non-roaming profile.
 pub fn models_dir() -> PathBuf {
-    let dir = portable().unwrap_or_else(|| PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("Whisprfy")).join("models");
+    let dir = portable().unwrap_or_else(|| PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("Whispreply")).join("models");
     let _ = fs::create_dir_all(&dir);
     dir
 }
@@ -185,10 +185,10 @@ impl Settings {
 
 // ---- API key: Windows Credential Manager, never in settings.json ----------
 
-const CRED: PCWSTR = w!("Whisprfy/MistralApiKey");
+const CRED: PCWSTR = w!("Whispreply/MistralApiKey");
 
 pub fn load_api_key() -> String {
-    if let Ok(k) = std::env::var("WHISPRFY_MISTRAL_KEY") {
+    if let Ok(k) = std::env::var("WHISPREPLY_MISTRAL_KEY") {
         return k;
     }
     unsafe {
@@ -230,9 +230,9 @@ pub fn set_autostart(on: bool) {
         if on {
             let Ok(exe) = std::env::current_exe() else { return };
             let cmd: Vec<u16> = format!("\"{}\" --hidden", exe.display()).encode_utf16().chain([0]).collect();
-            let _ = RegSetKeyValueW(HKEY_CURRENT_USER, RUN, w!("Whisprfy"), REG_SZ.0, Some(cmd.as_ptr() as _), (cmd.len() * 2) as u32);
+            let _ = RegSetKeyValueW(HKEY_CURRENT_USER, RUN, w!("Whispreply"), REG_SZ.0, Some(cmd.as_ptr() as _), (cmd.len() * 2) as u32);
         } else {
-            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, w!("Whisprfy"));
+            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, w!("Whispreply"));
         }
     }
 }

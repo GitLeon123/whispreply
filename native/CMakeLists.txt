@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.19)
-project(whisprfy_native C CXX)
+project(whispreply_native C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -25,5 +25,5 @@ set(LLAMA_OPENSSL OFF CACHE BOOL "" FORCE)
 add_subdirectory(../vendor/whisper.cpp w EXCLUDE_FROM_ALL)
 add_subdirectory(../vendor/llama.cpp l EXCLUDE_FROM_ALL)
 
-add_library(whisprfy_engine STATIC engine.cpp)
-target_link_libraries(whisprfy_engine PRIVATE whisper llama ggml)
+add_library(whispreply_engine STATIC engine.cpp)
+target_link_libraries(whispreply_engine PRIVATE whisper llama ggml)

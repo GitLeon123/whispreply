@@ -1,4 +1,4 @@
-"""Renders whisprfy.ico (dark rounded tile with five voice bars)."""
+"""Renders whispreply.ico (dark rounded tile with five voice bars)."""
 from PIL import Image, ImageDraw
 S = 1024
 im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
@@ -15,5 +15,5 @@ x = (S - 5 * w - 4 * gap) // 2
 for h, c in zip((210, 430, 620, 360, 180), ("#ffffff", "#ffffff", "#d9c2ff", "#ffffff", "#ffffff")):
     d.rounded_rectangle((x, (S - h) // 2, x + w, (S + h) // 2), w // 2, fill=c)
     x += w + gap
-im.resize((256, 256), Image.LANCZOS).save("assets/whisprfy.png")
-im.save("assets/whisprfy.ico", sizes=[(n, n) for n in (16, 20, 24, 32, 40, 48, 64, 128, 256)])
+im.resize((256, 256), Image.LANCZOS).save("assets/whispreply.png")
+im.save("assets/whispreply.ico", sizes=[(n, n) for n in (16, 20, 24, 32, 40, 48, 64, 128, 256)])

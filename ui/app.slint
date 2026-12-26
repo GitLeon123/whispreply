@@ -273,7 +273,7 @@ component HomePage inherits Page {
         }
     }
     if !Store.ready: Banner {
-        title: "Womit soll Whisprfy dich verstehen?";
+        title: "Womit soll Whispreply dich verstehen?";
         body: "Lokal läuft alles auf deinem PC und bleibt dort. Mit Mistral brauchst du nur deinen API-Key und kein Modell.";
         HorizontalLayout {
             padding-top: 10px;
@@ -300,7 +300,7 @@ component HomePage inherits Page {
 component DictionaryPage inherits Page {
     Heading { text: "Wörterbuch"; }
     Banner {
-        title: "Whisprfy schreibt deine Wörter richtig";
+        title: "Whispreply schreibt deine Wörter richtig";
         body: "Namen, Firmen und Fachbegriffe, die sonst falsch ankommen. Sie gelten für das lokale Modell und für Mistral.";
     }
     HorizontalLayout {
@@ -348,7 +348,7 @@ component StylePage inherits Page {
     Heading { text: "Stil"; }
     Banner {
         title: "So klingt dein Text";
-        body: "Whisprfy erkennt, in welcher App du schreibst, und passt Ton und Korrektur daran an.";
+        body: "Whispreply erkennt, in welcher App du schreibst, und passt Ton und Korrektur daran an.";
     }
     Card {
         Row {
@@ -469,12 +469,12 @@ component SettingsPage inherits Page {
         Row { title: "Mit Windows starten"; last: true; Toggle { label: "Mit Windows starten"; checked: Store.autostart; toggled(v) => { Store.set-bool("autostart", v); } } }
         }
     }
-    Text { text: "Whisprfy " + Store.version + " · Oberfläche mit Slint, Erkennung mit whisper.cpp, Korrektur mit llama.cpp"; font-size: 12px; color: Theme.faint; }
+    Text { text: "Whispreply " + Store.version + " · Oberfläche mit Slint, Erkennung mit whisper.cpp, Korrektur mit llama.cpp"; font-size: 12px; color: Theme.faint; }
 }
 
 export component App inherits Window {
-    title: "Whisprfy";
-    icon: @image-url("../assets/whisprfy.png");
+    title: "Whispreply";
+    icon: @image-url("../assets/whispreply.png");
     preferred-width: 1060px;
     preferred-height: 720px;
     min-width: 820px;
@@ -503,8 +503,8 @@ export component App inherits Window {
                 padding-left: 8px;
                 padding-bottom: 12px;
                 spacing: 10px;
-                VerticalLayout { alignment: center; Image { source: @image-url("../assets/whisprfy.png"); width: 26px; height: 26px; } }
-                Text { text: "Whisprfy"; font-size: 19px; font-weight: 700; color: Theme.ink; vertical-alignment: center; }
+                VerticalLayout { alignment: center; Image { source: @image-url("../assets/whispreply.png"); width: 26px; height: 26px; } }
+                Text { text: "Whispreply"; font-size: 19px; font-weight: 700; color: Theme.ink; vertical-alignment: center; }
             }
             NavItem { icon: @image-url("../assets/icons/house.svg"); label: "Start"; active: root.page == 0; clicked => { root.page = 0; } }
             NavItem { icon: @image-url("../assets/icons/book-open.svg"); label: "Wörterbuch"; active: root.page == 1; clicked => { root.page = 1; } }

@@ -543,7 +543,7 @@ fn tray(ctx: &Ctx) -> Result<tray_icon::TrayIcon, String> {
     use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
     use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
     let menu = Menu::new();
-    let open = MenuItem::with_id("open", "Whisprfy öffnen", true, None);
+    let open = MenuItem::with_id("open", "Whispreply öffnen", true, None);
     let quit = MenuItem::with_id("quit", "Beenden", true, None);
     menu.append_items(&[&open, &PredefinedMenuItem::separator(), &quit]).map_err(|e| e.to_string())?;
     let c = ctx.clone();
@@ -566,7 +566,7 @@ fn tray(ctx: &Ctx) -> Result<tray_icon::TrayIcon, String> {
     TrayIconBuilder::new()
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false)
-        .with_tooltip("Whisprfy")
+        .with_tooltip("Whispreply")
         .with_icon(icon)
         .build()
         .map_err(|e| e.to_string())
@@ -643,7 +643,7 @@ pub fn run(hidden: bool, show_event: HANDLE) -> Result<(), Box<dyn std::error::E
 
     app.window().on_close_requested(|| slint::CloseRequestResponse::HideWindow);
     let _tray = tray(&ctx).map_err(|e| crate::log(&format!("tray icon: {e}")));
-    if let Some(p) = std::env::var("WHISPRFY_PAGE").ok().and_then(|p| p.parse().ok()) {
+    if let Some(p) = std::env::var("WHISPREPLY_PAGE").ok().and_then(|p| p.parse().ok()) {
         app.set_page(p);
     }
     if !hidden {

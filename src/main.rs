@@ -23,11 +23,11 @@ use windows::core::w;
 use windows::Win32::Foundation::*;
 use windows::Win32::System::Threading::*;
 
-/// Appends to %APPDATA%\Whisprfy\whisprfy.log. Never contains dictated text or the API key.
+/// Appends to %APPDATA%\Whispreply\whispreply.log. Never contains dictated text or the API key.
 pub fn log(msg: &str) {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _g = LOCK.lock();
-    let path = settings::config_dir().join("whisprfy.log");
+    let path = settings::config_dir().join("whispreply.log");
     if std::fs::metadata(&path).is_ok_and(|m| m.len() > 1 << 20) {
         let _ = std::fs::rename(&path, path.with_extension("old.log"));
     }
@@ -45,7 +45,7 @@ fn main() {
 
     // Only one instance may own the hotkey; a second start brings up the window.
     let show = unsafe {
-        let ev = CreateEventW(None, false, false, w!("Local\\WhisprfyShow")).expect("event");
+        let ev = CreateEventW(None, false, false, w!("Local\\WhispreplyShow")).expect("event");
         if GetLastError() == ERROR_ALREADY_EXISTS {
             let _ = SetEvent(ev);
             return;
@@ -54,10 +54,10 @@ fn main() {
     };
     if let Err(e) = ui::run(args.iter().any(|a| a == "--hidden"), show) {
         log(&format!("window failed: {e}"));
-        let text: Vec<u16> = format!("Whisprfy konnte nicht starten:\n{e}").encode_utf16().chain([0]).collect();
+        let text: Vec<u16> = format!("Whispreply konnte nicht starten:\n{e}").encode_utf16().chain([0]).collect();
         unsafe {
             use windows::Win32::UI::WindowsAndMessaging::*;
-            MessageBoxW(None, windows::core::PCWSTR(text.as_ptr()), w!("Whisprfy"), MB_ICONERROR);
+            MessageBoxW(None, windows::core::PCWSTR(text.as_ptr()), w!("Whispreply"), MB_ICONERROR);
         }
     }
 }

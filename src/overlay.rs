@@ -390,10 +390,10 @@ unsafe fn run(rx: Receiver<Cmd>, on_click: impl Fn(Click)) -> Result<()> {
     })?;
 
     let inst = GetModuleHandleW(None)?;
-    let class = w!("WhisprfyOverlay");
+    let class = w!("WhispreplyOverlay");
     RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: inst.into(), lpszClassName: class, ..Default::default() });
     let ex = WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT;
-    let hwnd = CreateWindowExW(ex, class, w!("Whisprfy"), WS_POPUP, 0, 0, 10, 10, None, None, Some(inst.into()), None)?;
+    let hwnd = CreateWindowExW(ex, class, w!("Whispreply"), WS_POPUP, 0, 0, 10, 10, None, None, Some(inst.into()), None)?;
     SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA)?;
     let on = BOOL(1);
     let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_HOSTBACKDROPBRUSH, &on as *const _ as _, 4);

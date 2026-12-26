@@ -38,7 +38,7 @@ pub fn input_devices() -> Vec<String> {
 impl Recorder {
     pub fn start(name: &str) -> Result<Self, String> {
         // Test hook: feed a WAV file in real time instead of the microphone.
-        if let Some(path) = std::env::var_os("WHISPRFY_FAKE_MIC") {
+        if let Some(path) = std::env::var_os("WHISPREPLY_FAKE_MIC") {
             return Self::fake(std::path::Path::new(&path));
         }
         let host = cpal::default_host();
