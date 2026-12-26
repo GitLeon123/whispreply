@@ -1,0 +1,40 @@
+"""Builds the release files in dist/: python packaging/package.py [path to makensis]
+Run `cargo build --release` first."""
+import json, pathlib, shutil, subprocess, sys, zipfile
+
+root = pathlib.Path(__file__).resolve().parent.parent
+dist = root / "dist"
+stage = root / "target" / "stage"
+meta = json.loads(subprocess.check_output(["cargo", "metadata", "--format-version", "1", "--filter-platform", "x86_64-pc-windows-msvc"], cwd=root))
+version = next(p["version"] for p in meta["packages"] if p["name"] == "whisprfy")
+
+shutil.rmtree(stage, ignore_errors=True)
+stage.mkdir(parents=True)
+dist.mkdir(exist_ok=True)
+exe = stage / "Whisprfy.exe"
+shutil.copy(root / "target/release/whisprfy.exe", exe)
+
+parts = ["Whisprfy enthält die folgende Software Dritter.\n"]
+for title, file in [
+    ("whisper.cpp", "vendor/whisper.cpp/LICENSE"),
+    ("llama.cpp / ggml", "vendor/llama.cpp/LICENSE"),
+    ("Schrift Figtree", "assets/fonts/Figtree-OFL.txt"),
+    ("Schrift EB Garamond", "assets/fonts/EBGaramond-OFL.txt"),
+]:
+    parts.append(f"{'=' * 70}\n{title}\n{'=' * 70}\n{(root / file).read_text(encoding='utf8')}")
+parts.append("=" * 70 + "\nSilero VAD (MIT, github.com/snakers4/silero-vad), Lucide-Symbole (ISC, lucide.dev)\n" + "=" * 70)
+parts.append("Rust-Pakete:\n" + "\n".join(sorted(f"{p['name']} {p['version']}: {p['license'] or 'siehe Projekt'} {p['repository'] or ''}" for p in meta["packages"] if p["name"] != "whisprfy")))
+(stage / "Lizenzen.txt").write_text("\n\n".join(parts), encoding="utf-8-sig")
+
+portable = dist / f"Whisprfy-{version}-Portable.zip"
+note = "Solange diese Datei neben Whisprfy.exe liegt, landen Einstellungen, Verlauf und Modelle im Ordner \"Daten\" daneben.\nNur der Mistral-API-Key bleibt in der Windows-Anmeldeinformationsverwaltung.\n"
+with zipfile.ZipFile(portable, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    z.write(exe, "Whisprfy/Whisprfy.exe")
+    z.write(stage / "Lizenzen.txt", "Whisprfy/Lizenzen.txt")
+    z.writestr("Whisprfy/portable.txt", "\ufeff" + note)
+
+setup = dist / f"Whisprfy-{version}-Setup.exe"
+makensis = sys.argv[1] if len(sys.argv) > 1 else "makensis"
+subprocess.check_call([makensis, "/V2", "/INPUTCHARSET", "UTF8", f"/DVERSION={version}", f"/DSTAGE={stage}", f"/DOUT={setup}", str(root / "packaging/setup.nsi")])
+for f in (portable, setup):
+    print(f.name, f"{f.stat().st_size / 1e6:.1f} MB")

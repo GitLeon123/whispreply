@@ -1,0 +1,544 @@
+import { ScrollView, Palette } from "std-widgets.slint";
+import { Theme, Icon, NavItem, PillButton, IconButton, Toggle, Segments, Field, Select, Row, Card, Heading, Label, Banner } from "widgets.slint";
+import "../assets/fonts/Figtree-Regular.ttf";
+import "../assets/fonts/Figtree-Medium.ttf";
+import "../assets/fonts/Figtree-SemiBold.ttf";
+import "../assets/fonts/Figtree-Bold.ttf";
+import "../assets/fonts/EBGaramond-Medium.ttf";
+
+export struct HistoryItem {
+    id: int,
+    /// Set on the first entry of a day.
+    day: string,
+    time: string,
+    text: string,
+    raw: string,
+    app: string,
+    last: bool,
+}
+
+export struct ModelItem {
+    file: string,
+    name: string,
+    note: string,
+    size: string,
+    installed: bool,
+    active: bool,
+    /// -1 = not downloading
+    progress: float,
+    error: string,
+}
+
+export struct SnippetItem { trigger: string, text: string }
+
+export global Store {
+    in property <[HistoryItem]> history;
+    in property <string> streak;
+    in property <string> words;
+    in property <string> wpm;
+    in property <string> hotkey;
+    in property <bool> ready: true;
+    in property <bool> capturing;
+    in property <string> capture-error;
+
+    in property <int> engine;
+    in property <int> device;
+    in property <string> gpu;
+    in property <[ModelItem]> speech-models;
+    in property <ModelItem> text-model;
+    in property <bool> has-key;
+    in property <string> key-status;
+    in property <bool> key-ok;
+    in property <bool> key-busy;
+
+    in property <int> cleanup;
+    in property <int> tone-chat;
+    in property <int> tone-mail;
+    in property <int> tone-other;
+    in property <int> prompt-level;
+    in property <string> prompt-apps;
+    in property <[string]> words-list;
+    in property <[SnippetItem]> snippets;
+
+    in property <[string]> microphones;
+    in property <int> microphone;
+    in property <[string]> languages;
+    in property <int> language;
+    in property <bool> sounds;
+    in property <bool> idle-bar;
+    in property <bool> autostart;
+    in property <int> theme;
+    in property <string> version;
+
+    callback set-int(string, int);
+    callback set-bool(string, bool);
+    callback save-key(string);
+    callback download(string);
+    callback cancel-download(string);
+    callback select-model(string);
+    callback delete-model(string);
+    callback capture-hotkey();
+    callback refresh-microphones();
+    callback save-prompt-apps(string);
+    callback add-word(string);
+    callback remove-word(int);
+    callback add-snippet(string, string);
+    callback remove-snippet(int);
+    callback copy(string);
+    callback delete-history(int);
+    callback open-url(string);
+}
+
+component Page inherits Rectangle {
+    ScrollView {
+        width: 100%;
+        height: 100%;
+        content-width: self.visible-width;
+        HorizontalLayout {
+            alignment: center;
+            VerticalLayout {
+                width: min(820px, root.width - 72px);
+                padding-top: 34px;
+                padding-bottom: 40px;
+                spacing: 20px;
+                alignment: start;
+                @children
+            }
+        }
+    }
+}
+
+component Stat inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <color> tint;
+    height: 32px;
+    border-radius: 16px;
+    background: Theme.ink.with-alpha(4%);
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 13px;
+        spacing: 7px;
+        VerticalLayout { alignment: center; Icon { size: 15px; source: root.icon; colorize: root.tint; } }
+        Text { text: root.text; vertical-alignment: center; font-size: 13px; font-weight: 600; color: Theme.ink; }
+    }
+}
+
+component HotButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    out property <bool> hot: touch.has-hover;
+    callback clicked <=> touch.clicked;
+    width: 28px;
+    height: 24px;
+    border-radius: 7px;
+    background: hot ? Theme.ink.with-alpha(7%) : transparent;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { touch.clicked(); }
+    touch := TouchArea { mouse-cursor: pointer; }
+    Icon { size: 15px; source: root.icon; colorize: root.hot ? Theme.ink : Theme.muted; }
+}
+
+component Entry inherits VerticalLayout {
+    in property <HistoryItem> item;
+    property <bool> show-raw;
+    if item.day != "": VerticalLayout {
+        padding-top: 6px;
+        padding-bottom: 10px;
+        Label { text: item.day; }
+    }
+    Rectangle {
+        min-height: line.min-height;
+        background: area.has-hover ? Theme.ink.with-alpha(2%) : transparent;
+        border-radius: 10px;
+        area := TouchArea { }
+        line := HorizontalLayout {
+            padding: 13px;
+            padding-left: 14px;
+            padding-right: 10px;
+            spacing: 18px;
+            VerticalLayout {
+                width: 44px;
+                alignment: start;
+                Text { text: item.time; font-size: 13px; color: Theme.faint; }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 5px;
+                Text { text: root.show-raw ? item.raw : item.text; font-size: 14px; color: root.show-raw ? Theme.muted : Theme.ink; wrap: word-wrap; horizontal-stretch: 1; }
+                if root.show-raw: Text { text: "Original vor der Korrektur"; font-size: 12px; color: Theme.accent; font-weight: 500; }
+            }
+            VerticalLayout {
+                width: 92px;
+                alignment: start;
+                HorizontalLayout {
+                    alignment: end;
+                    opacity: area.has-hover || b1.hot || b2.hot || b3.hot ? 1 : 0;
+                    animate opacity { duration: 100ms; }
+                    b1 := HotButton { visible: item.raw != item.text; icon: @image-url("../assets/icons/eye.svg"); label: "Original anzeigen"; clicked => { root.show-raw = !root.show-raw; } }
+                    b2 := HotButton { icon: @image-url("../assets/icons/copy.svg"); label: "Kopieren"; clicked => { Store.copy(root.show-raw ? item.raw : item.text); } }
+                    b3 := HotButton { icon: @image-url("../assets/icons/trash-2.svg"); label: "Löschen"; clicked => { Store.delete-history(item.id); } }
+                }
+            }
+        }
+    }
+    if !item.last: Rectangle { height: 1px; Rectangle { x: 14px; width: parent.width - 28px; background: Theme.line; } }
+}
+
+component ModelRow inherits Rectangle {
+    in property <ModelItem> item;
+    in property <bool> last;
+    in property <bool> selectable: true;
+    min-height: box.min-height;
+    box := HorizontalLayout {
+        padding: 14px;
+        padding-left: 18px;
+        padding-right: 18px;
+        spacing: 14px;
+        if root.selectable: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 9px;
+                border-width: item.active ? 5.5px : 1.5px;
+                border-color: item.active ? Theme.ink : Theme.ink.with-alpha(22%);
+                opacity: item.installed ? 1 : 0.5;
+                accessible-role: radio-button;
+                accessible-label: item.name;
+                accessible-checked: item.active;
+                accessible-action-default => { Store.select-model(item.file); }
+                TouchArea { enabled: item.installed; mouse-cursor: pointer; clicked => { Store.select-model(item.file); } }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            Text { text: item.name; font-size: 14px; font-weight: 600; color: Theme.ink; }
+            Text { text: item.error != "" ? item.error : item.note + " · " + item.size; font-size: 12.5px; color: item.error != "" ? Theme.red : Theme.muted; wrap: word-wrap; }
+            if item.progress >= 0: Rectangle {
+                height: 9px;
+                Rectangle {
+                    y: 5px;
+                    height: 4px;
+                    border-radius: 2px;
+                    background: Theme.ink.with-alpha(8%);
+                    Rectangle { x: 0; width: parent.width * item.progress; border-radius: 2px; background: Theme.accent; }
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 6px;
+                if item.progress >= 0: Text { text: round(item.progress * 100) + " %"; font-size: 13px; font-weight: 600; color: Theme.ink; vertical-alignment: center; }
+                if item.progress >= 0: IconButton { icon: @image-url("../assets/icons/x.svg"); label: "Download abbrechen"; clicked => { Store.cancel-download(item.file); } }
+                if item.progress < 0 && !item.installed: PillButton { primary: false; text: "Laden"; icon: @image-url("../assets/icons/download.svg"); clicked => { Store.download(item.file); } }
+                if item.installed: Text { text: "Installiert"; font-size: 13px; font-weight: 600; color: Theme.green; vertical-alignment: center; }
+                if item.installed: IconButton { icon: @image-url("../assets/icons/trash-2.svg"); label: "Modell löschen"; clicked => { Store.delete-model(item.file); } }
+            }
+        }
+    }
+    if !root.last: Rectangle { y: parent.height - 1px; height: 1px; x: 18px; width: parent.width - 36px; background: Theme.line; }
+}
+
+component KeyCard inherits Card {
+    Row {
+        title: "Mistral-API-Key";
+        hint: Store.key-status != "" ? Store.key-status : Store.has-key ? "Gespeichert in der Windows-Anmeldeinformationsverwaltung" : "Erstellen unter console.mistral.ai → API Keys";
+        last: true;
+        field := Field { width: 250px; secret: true; placeholder: Store.has-key ? "•••••••• (gespeichert)" : "Key einfügen"; accepted(t) => { Store.save-key(t); self.text = ""; } }
+        VerticalLayout { alignment: center; PillButton { text: Store.key-busy ? "Prüfe …" : "Speichern"; enabled: !Store.key-busy && field.text != ""; clicked => { Store.save-key(field.text); field.text = ""; } } }
+    }
+}
+
+component HomePage inherits Page {
+    callback go(int);
+    HorizontalLayout {
+        spacing: 8px;
+        Heading { text: "Willkommen zurück"; vertical-alignment: center; horizontal-stretch: 1; }
+        Stat { icon: @image-url("../assets/icons/flame.svg"); tint: #d9642c; text: Store.streak; }
+        Stat { icon: @image-url("../assets/icons/rocket.svg"); tint: Theme.accent; text: Store.words; }
+        Stat { icon: @image-url("../assets/icons/trophy.svg"); tint: #b58312; text: Store.wpm; }
+    }
+    if Store.ready: Banner {
+        title: "Halte " + Store.hotkey + " und sprich einfach los";
+        body: "Loslassen fügt den korrigierten Text dort ein, wo dein Cursor steht. Doppelt tippen nimmt freihändig auf, Esc bricht ab.";
+        HorizontalLayout {
+            padding-top: 10px;
+            alignment: start;
+            PillButton { text: "Kurzbefehl ändern"; clicked => { root.go(4); } }
+        }
+    }
+    if !Store.ready: Banner {
+        title: "Womit soll Whisprfy dich verstehen?";
+        body: "Lokal läuft alles auf deinem PC und bleibt dort. Mit Mistral brauchst du nur deinen API-Key und kein Modell.";
+        HorizontalLayout {
+            padding-top: 10px;
+            alignment: start;
+            Segments { options: ["Lokales Modell", "Mistral API"]; selected: Store.engine; picked(i) => { Store.set-int("engine", i); } }
+        }
+    }
+    if !Store.ready && Store.engine == 0: Card {
+        ModelRow { item: Store.speech-models[0]; selectable: false; }
+        ModelRow { item: Store.text-model; selectable: false; last: true; }
+    }
+    if !Store.ready && Store.engine == 1: KeyCard { }
+    if Store.history.length == 0: VerticalLayout {
+        padding-top: 26px;
+        spacing: 6px;
+        Text { text: "Noch keine Diktate"; horizontal-alignment: center; font-size: 15px; font-weight: 600; color: Theme.ink; }
+        Text { text: "Klick in ein Textfeld, halte " + Store.hotkey + " und sag etwas."; horizontal-alignment: center; font-size: 13.5px; color: Theme.muted; }
+    }
+    VerticalLayout {
+        for item in Store.history: Entry { item: item; }
+    }
+}
+
+component DictionaryPage inherits Page {
+    Heading { text: "Wörterbuch"; }
+    Banner {
+        title: "Whisprfy schreibt deine Wörter richtig";
+        body: "Namen, Firmen und Fachbegriffe, die sonst falsch ankommen. Sie gelten für das lokale Modell und für Mistral.";
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        word := Field { horizontal-stretch: 1; placeholder: "Wort oder Name hinzufügen"; accepted(t) => { Store.add-word(t); self.text = ""; } }
+        VerticalLayout { alignment: center; PillButton { text: "Hinzufügen"; enabled: word.text != ""; clicked => { Store.add-word(word.text); word.text = ""; } } }
+    }
+    if Store.words-list.length > 0: Card {
+        for w[i] in Store.words-list: Row {
+            title: w;
+            last: i == Store.words-list.length - 1;
+            IconButton { icon: @image-url("../assets/icons/trash-2.svg"); label: "Entfernen"; clicked => { Store.remove-word(i); } }
+        }
+    }
+}
+
+component SnippetsPage inherits Page {
+    Heading { text: "Snippets"; }
+    Banner {
+        title: "Sag das Kürzel, bekomm den ganzen Text";
+        body: "Zum Beispiel „meine Adresse“ oder „Termin buchen“. Kürzel aus mehreren Wörtern funktionieren auch mitten im Satz.";
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        t1 := Field { width: 220px; placeholder: "Kürzel, das du sagst"; }
+        t2 := Field { horizontal-stretch: 1; placeholder: "Text, der eingefügt wird"; accepted => { add.clicked(); } }
+        VerticalLayout {
+            alignment: center;
+            add := PillButton { text: "Hinzufügen"; enabled: t1.text != "" && t2.text != ""; clicked => { if (t1.text != "" && t2.text != "") { Store.add-snippet(t1.text, t2.text); t1.text = ""; t2.text = ""; } } }
+        }
+    }
+    if Store.snippets.length > 0: Card {
+        for s[i] in Store.snippets: Row {
+            title: s.trigger;
+            hint: s.text;
+            last: i == Store.snippets.length - 1;
+            IconButton { icon: @image-url("../assets/icons/trash-2.svg"); label: "Entfernen"; clicked => { Store.remove-snippet(i); } }
+        }
+    }
+}
+
+component StylePage inherits Page {
+    property <[string]> tones: ["Formell", "Locker", "Sehr locker"];
+    property <[string]> samples: ["Hallo Anna, passt dir morgen um 12 Uhr? Dann essen wir zusammen.", "Hallo Anna, passt dir morgen um 12 Uhr? Dann essen wir zusammen", "hey anna passt dir morgen um 12? dann essen wir zusammen"];
+    Heading { text: "Stil"; }
+    Banner {
+        title: "So klingt dein Text";
+        body: "Whisprfy erkennt, in welcher App du schreibst, und passt Ton und Korrektur daran an.";
+    }
+    Card {
+        Row {
+            title: "Korrektur";
+            hint: ["Der Text bleibt genau so, wie er erkannt wurde.", "Satzzeichen, Rechtschreibung, Ähms und Versprecher.", "Zusätzlich Grammatik, Füllwörter und Aufzählungen.", "Zusätzlich gestrafft und klarer formuliert."][Store.cleanup];
+            last: true;
+            Segments { options: ["Aus", "Leicht", "Mittel", "Stark"]; selected: Store.cleanup; picked(i) => { Store.set-int("cleanup", i); } }
+        }
+    }
+    Card {
+        opacity: Store.cleanup == 0 ? 0.5 : 1;
+        Row {
+            title: "Nachrichten";
+            hint: root.samples[Store.tone-chat];
+            Segments { options: root.tones; selected: Store.tone-chat; picked(i) => { Store.set-int("tone-chat", i); } }
+        }
+        Row {
+            title: "E-Mail";
+            hint: root.samples[Store.tone-mail];
+            Segments { options: root.tones; selected: Store.tone-mail; picked(i) => { Store.set-int("tone-mail", i); } }
+        }
+        Row {
+            title: "Alles andere";
+            hint: root.samples[Store.tone-other];
+            last: true;
+            Segments { options: root.tones; selected: Store.tone-other; picked(i) => { Store.set-int("tone-other", i); } }
+        }
+    }
+    Card {
+        Row {
+            title: "Prompts für KI-Tools";
+            hint: ["Diktate werden wie in jeder anderen App behandelt.", "Nah an deinen Worten, nur klarer und direkter.", "Klare Aufgabe zuerst, Details als Stichpunkte.", "Neu aufgebaut mit Ziel, Kontext und Anforderungen."][Store.prompt-level];
+            Segments { options: ["Aus", "Leicht", "Mittel", "Stark"]; selected: Store.prompt-level; picked(i) => { Store.set-int("prompt-level", i); } }
+        }
+        Row {
+            title: "Aktiv in";
+            hint: "Mit Komma trennen. Gilt auch im Browser und Terminal.";
+            last: true;
+            Field {
+                width: 320px;
+                placeholder: "Programme";
+                init => { self.text = Store.prompt-apps; }
+                edited(t) => { Store.save-prompt-apps(t); }
+            }
+        }
+    }
+}
+
+component SettingsPage inherits Page {
+    Heading { text: "Einstellungen"; }
+    VerticalLayout {
+        spacing: 9px;
+        Label { text: "Spracherkennung"; }
+        Card {
+        Row {
+            title: "Erkennung mit";
+            hint: Store.engine == 0 ? "Alles bleibt auf deinem PC, auch ohne Internet." : "Audio wird zur Verarbeitung an Mistral gesendet.";
+            last: Store.engine == 1;
+            Segments { options: ["Lokales Modell", "Mistral API"]; selected: Store.engine; picked(i) => { Store.set-int("engine", i); } }
+        }
+        if Store.engine == 0: Row {
+            title: "Rechnen auf";
+            hint: Store.gpu != "" ? "Gefunden: " + Store.gpu : "Keine passende Grafikkarte gefunden, es wird die CPU verwendet.";
+            last: true;
+            Segments { options: ["GPU", "CPU"]; selected: Store.gpu != "" ? Store.device : 1; picked(i) => { Store.set-int("device", i); } }
+        }
+        }
+    }
+    if Store.engine == 1: KeyCard { }
+    if Store.engine == 0: VerticalLayout {
+        spacing: 9px;
+        Label { text: "Sprachmodell"; }
+        Card {
+        for m[i] in Store.speech-models: ModelRow { item: m; last: i == Store.speech-models.length - 1; }
+        }
+    }
+    if Store.engine == 0: VerticalLayout {
+        spacing: 9px;
+        Label { text: "Korrekturmodell"; }
+        Card {
+        ModelRow { item: Store.text-model; selectable: false; last: true; }
+        }
+    }
+    VerticalLayout {
+        spacing: 9px;
+        Label { text: "Diktieren"; }
+        Card {
+        Row {
+            title: "Kurzbefehl";
+            hint: Store.capture-error != "" ? Store.capture-error : Store.capturing ? "Drück jetzt die neue Kombination, Esc bricht ab." : "Halten zum Sprechen, doppelt tippen für freihändig.";
+            Rectangle {
+                height: 34px;
+                border-radius: 9px;
+                background: Store.capturing ? Theme.lavender : Theme.ink.with-alpha(4%);
+                HorizontalLayout { padding-left: 14px; padding-right: 14px; Text { text: Store.capturing ? "Warte auf Tasten …" : Store.hotkey; vertical-alignment: center; font-size: 13.5px; font-weight: 600; color: Theme.ink; } }
+            }
+            PillButton { primary: false; text: "Ändern"; enabled: !Store.capturing; clicked => { Store.capture-hotkey(); } }
+        }
+        Row {
+            title: "Mikrofon";
+            Select { options: Store.microphones; selected: Store.microphone; picked(i) => { Store.set-int("microphone", i); } opened => { Store.refresh-microphones(); } }
+        }
+        Row {
+            title: "Sprache";
+            hint: "Eine feste Sprache ist bei kurzen Sätzen genauer.";
+            last: true;
+            Select { options: Store.languages; selected: Store.language; picked(i) => { Store.set-int("language", i); } }
+        }
+        }
+    }
+    VerticalLayout {
+        spacing: 9px;
+        Label { text: "Programm"; }
+        Card {
+        Row { title: "Design"; Segments { options: ["System", "Hell", "Dunkel"]; selected: Store.theme; picked(i) => { Store.set-int("theme", i); } } }
+        Row { title: "Töne beim Start und Ende"; Toggle { label: "Töne"; checked: Store.sounds; toggled(v) => { Store.set-bool("sounds", v); } } }
+        Row { title: "Kleine Leiste immer anzeigen"; hint: "Sonst erscheint sie nur beim Diktieren."; Toggle { label: "Leiste immer anzeigen"; checked: Store.idle-bar; toggled(v) => { Store.set-bool("idle-bar", v); } } }
+        Row { title: "Mit Windows starten"; last: true; Toggle { label: "Mit Windows starten"; checked: Store.autostart; toggled(v) => { Store.set-bool("autostart", v); } } }
+        }
+    }
+    Text { text: "Whisprfy " + Store.version + " · Oberfläche mit Slint, Erkennung mit whisper.cpp, Korrektur mit llama.cpp"; font-size: 12px; color: Theme.faint; }
+}
+
+export component App inherits Window {
+    title: "Whisprfy";
+    icon: @image-url("../assets/whisprfy.png");
+    preferred-width: 1060px;
+    preferred-height: 720px;
+    min-width: 820px;
+    min-height: 520px;
+    default-font-family: "Figtree";
+    default-font-size: 14px;
+    background: transparent;
+    in-out property <int> page;
+    /// Without a DWM backdrop (Windows 10) the sidebar needs its own colour.
+    in property <bool> glass;
+    in property <string> toast;
+    in property <bool> dark <=> Theme.dark;
+    changed dark => { Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light; }
+    init => { Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light; }
+
+    Rectangle { background: root.glass ? Theme.glass : Theme.solid; }
+    HorizontalLayout {
+        VerticalLayout {
+            width: 208px;
+            padding: 10px;
+            padding-top: 14px;
+            padding-bottom: 14px;
+            spacing: 3px;
+            HorizontalLayout {
+                height: 52px;
+                padding-left: 8px;
+                padding-bottom: 12px;
+                spacing: 10px;
+                VerticalLayout { alignment: center; Image { source: @image-url("../assets/whisprfy.png"); width: 26px; height: 26px; } }
+                Text { text: "Whisprfy"; font-size: 19px; font-weight: 700; color: Theme.ink; vertical-alignment: center; }
+            }
+            NavItem { icon: @image-url("../assets/icons/house.svg"); label: "Start"; active: root.page == 0; clicked => { root.page = 0; } }
+            NavItem { icon: @image-url("../assets/icons/book-open.svg"); label: "Wörterbuch"; active: root.page == 1; clicked => { root.page = 1; } }
+            NavItem { icon: @image-url("../assets/icons/scissors.svg"); label: "Snippets"; active: root.page == 2; clicked => { root.page = 2; } }
+            NavItem { icon: @image-url("../assets/icons/type.svg"); label: "Stil"; active: root.page == 3; clicked => { root.page = 3; } }
+            Rectangle { vertical-stretch: 1; }
+            NavItem { icon: @image-url("../assets/icons/settings.svg"); label: "Einstellungen"; active: root.page == 4; clicked => { root.page = 4; } }
+        }
+        VerticalLayout {
+            padding-top: 38px; // the caption buttons float above the panel
+            padding-right: 10px;
+            padding-bottom: 10px;
+            Rectangle {
+                background: Theme.panel;
+                border-radius: 14px;
+                border-width: 1px;
+                border-color: Theme.ink.with-alpha(7%);
+                clip: true;
+                if root.page == 0: HomePage { go(p) => { root.page = p; } }
+                if root.page == 1: DictionaryPage { }
+                if root.page == 2: SnippetsPage { }
+                if root.page == 3: StylePage { }
+                if root.page == 4: SettingsPage { }
+                Rectangle {
+                    y: parent.height - 58px;
+                    width: toast-text.preferred-width + 32px;
+                    height: 36px;
+                    border-radius: 18px;
+                    background: Theme.toast;
+                    opacity: root.toast != "" ? 1 : 0;
+                    animate opacity { duration: 160ms; }
+                    toast-text := Text { text: root.toast; color: white; font-size: 13px; font-weight: 600; }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,311 @@
+export global Theme {
+    in property <bool> dark;
+    out property <color> ink: dark ? #f2f0ed : #1b1a19;
+    out property <color> on-ink: dark ? #1b1a19 : #ffffff;
+    out property <color> soft: dark ? #cfcac3 : #4a4742;
+    out property <color> muted: dark ? #a7a29b : #6f6c67;
+    out property <color> faint: dark ? #827d77 : #a19d96;
+    out property <color> line: ink.with-alpha(dark ? 9% : 8%);
+    out property <color> hover: ink.with-alpha(dark ? 8% : 5%);
+    /// Tint over the blurred desktop.
+    out property <color> glass: dark ? #17151c8c : #f7f4f18c;
+    /// Background without a DWM backdrop.
+    out property <color> solid: dark ? #17161a : #f3f0eb;
+    out property <color> panel: dark ? #1b1a1ee6 : #fffffff0;
+    out property <color> card: dark ? #26252a : #ffffff;
+    out property <color> field: dark ? #211f25 : #ffffff;
+    out property <color> raised: dark ? #45434b : #ffffff;
+    out property <color> popup: dark ? #2d2b32 : #ffffff;
+    out property <color> nav-active: dark ? #ffffff1f : #ffffffb8;
+    out property <color> nav-hover: dark ? #ffffff12 : #ffffff5c;
+    out property <color> lavender: dark ? #4d3f66 : #ecdcff;
+    out property <color> accent: dark ? #b795f5 : #6d3fc0;
+    out property <color> red: dark ? #ff8078 : #d5413b;
+    out property <color> green: dark ? #6fcf9b : #1f7a4d;
+    out property <color> toast: dark ? #46434ef2 : #1b1a19e6;
+    out property <brush> banner: dark ? @linear-gradient(115deg, #2f2c25 0%, #302930 55%, #43355c 100%) : @linear-gradient(115deg, #fdfbe9 0%, #fbf3ea 55%, #ecdcff 100%);
+    out property <string> serif: "EB Garamond";
+}
+
+export component Icon inherits Image {
+    in property <length> size: 18px;
+    width: size;
+    height: size;
+    colorize: Theme.ink;
+}
+
+export component NavItem inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> active;
+    callback clicked <=> touch.clicked;
+    height: 36px;
+    border-radius: 9px;
+    background: active ? Theme.nav-active : touch.has-hover ? Theme.nav-hover : transparent;
+    border-width: 1px;
+    border-color: active ? Theme.ink.with-alpha(6%) : transparent;
+    animate background { duration: 120ms; }
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { touch.clicked(); }
+    touch := TouchArea { mouse-cursor: pointer; }
+    HorizontalLayout {
+        padding-left: 11px;
+        spacing: 11px;
+        VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; colorize: root.active ? Theme.ink : Theme.muted; }
+        }
+        Text { text: root.label; vertical-alignment: center; font-size: 14px; font-weight: root.active ? 600 : 500; color: root.active ? Theme.ink : Theme.soft; }
+    }
+}
+
+export component PillButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: true;
+    in property <bool> enabled: true;
+    in property <image> icon;
+    callback clicked <=> touch.clicked;
+    height: 34px;
+    border-radius: 9px;
+    opacity: enabled ? 1 : 0.45;
+    background: primary ? (touch.has-hover ? Theme.ink.with-alpha(86%) : Theme.ink) : (touch.has-hover ? Theme.ink.with-alpha(8%) : Theme.ink.with-alpha(4%));
+    animate background { duration: 120ms; }
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { touch.clicked(); }
+    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 7px;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon { size: 15px; source: root.icon; colorize: root.primary ? Theme.on-ink : Theme.ink; }
+        }
+        Text { text: root.text; vertical-alignment: center; horizontal-alignment: center; font-size: 13.5px; font-weight: 600; color: root.primary ? Theme.on-ink : Theme.ink; }
+    }
+}
+
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <color> tint: Theme.muted;
+    callback clicked <=> touch.clicked;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background: touch.has-hover ? Theme.ink.with-alpha(7%) : transparent;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { touch.clicked(); }
+    touch := TouchArea { mouse-cursor: pointer; }
+    Icon { size: 15px; source: root.icon; colorize: touch.has-hover ? Theme.ink : root.tint; }
+}
+
+export component Toggle inherits Rectangle {
+    in property <bool> checked;
+    in property <string> label;
+    callback toggled(bool);
+    width: 40px;
+    height: 23px;
+    border-radius: 11.5px;
+    background: checked ? Theme.ink : Theme.ink.with-alpha(19%);
+    animate background { duration: 140ms; }
+    accessible-role: switch;
+    accessible-label: label;
+    accessible-checkable: true;
+    accessible-checked: checked;
+    accessible-action-default => { root.toggled(!root.checked); }
+    Rectangle {
+        width: 17px;
+        height: 17px;
+        border-radius: 8.5px;
+        y: 3px;
+        x: root.checked ? 20px : 3px;
+        background: root.checked ? Theme.on-ink : white;
+        drop-shadow-blur: 3px;
+        drop-shadow-color: #00000030;
+        drop-shadow-offset-y: 1px;
+        animate x { duration: 160ms; easing: ease-out; }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.toggled(!root.checked); } }
+}
+
+export component Segments inherits Rectangle {
+    in property <[string]> options;
+    in property <int> selected;
+    callback picked(int);
+    height: 34px;
+    border-radius: 9px;
+    background: Theme.ink.with-alpha(5%);
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        for option[i] in root.options: Rectangle {
+            border-radius: 7px;
+            background: i == root.selected ? Theme.raised : area.has-hover ? Theme.ink.with-alpha(5%) : transparent;
+            border-width: i == root.selected ? 1px : 0px;
+            border-color: Theme.ink.with-alpha(7%);
+            accessible-role: radio-button;
+            accessible-label: option;
+            accessible-checked: i == root.selected;
+            accessible-action-default => { root.picked(i); }
+            area := TouchArea { mouse-cursor: pointer; clicked => { root.picked(i); } }
+            HorizontalLayout {
+                padding-left: 13px;
+                padding-right: 13px;
+                Text { text: option; vertical-alignment: center; horizontal-alignment: center; font-size: 13px; font-weight: i == root.selected ? 600 : 500; color: i == root.selected ? Theme.ink : Theme.muted; }
+            }
+        }
+    }
+}
+
+export component Field inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <bool> secret;
+    callback accepted(string);
+    callback edited(string);
+    height: 38px;
+    min-width: 120px;
+    border-radius: 9px;
+    background: Theme.field;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.ink.with-alpha(13%);
+    animate border-color { duration: 120ms; }
+    forward-focus: input;
+    clip: true;
+    if input.text == "": Text { x: 12px; width: parent.width - 24px; height: 100%; text: root.placeholder; color: Theme.faint; font-size: 13.5px; vertical-alignment: center; overflow: elide; }
+    input := TextInput {
+        x: 12px;
+        width: parent.width - 24px;
+        height: 100%;
+        single-line: true;
+        input-type: root.secret ? InputType.password : InputType.text;
+        vertical-alignment: center;
+        font-size: 13.5px;
+        color: Theme.ink;
+        selection-background-color: Theme.lavender;
+        selection-foreground-color: Theme.ink;
+        accessible-label: root.placeholder;
+        accepted => { root.accepted(self.text); }
+        edited => { root.edited(self.text); }
+    }
+}
+
+export component Select inherits Rectangle {
+    in property <[string]> options;
+    in property <int> selected;
+    in property <image> arrow: @image-url("../assets/icons/chevron-down.svg");
+    in property <image> tick: @image-url("../assets/icons/check.svg");
+    callback picked(int);
+    callback opened();
+    width: 250px;
+    height: 36px;
+    border-radius: 9px;
+    background: area.has-hover ? Theme.ink.with-alpha(6%) : Theme.ink.with-alpha(3%);
+    border-width: 1px;
+    border-color: Theme.line;
+    accessible-role: combobox;
+    accessible-value: options[selected];
+    accessible-action-default => { popup.show(); }
+    area := TouchArea { mouse-cursor: pointer; clicked => { root.opened(); popup.show(); } }
+    Text { x: 12px; width: parent.width - 42px; height: 100%; text: root.selected >= 0 && root.selected < root.options.length ? root.options[root.selected] : ""; vertical-alignment: center; font-size: 13.5px; font-weight: 500; color: Theme.ink; overflow: elide; }
+    Icon { size: 15px; x: parent.width - 26px; source: root.arrow; colorize: Theme.muted; }
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height + 4px;
+        width: root.width;
+        height: min(8, root.options.length) * 34px + 10px;
+        Rectangle {
+            background: Theme.popup;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.ink.with-alpha(14%);
+            clip: true;
+            Flickable {
+                x: 5px;
+                y: 5px;
+                width: parent.width - 10px;
+                height: parent.height - 10px;
+                content-height: root.options.length * 34px;
+                for option[i] in root.options: Rectangle {
+                    y: i * 34px;
+                    height: 34px;
+                    border-radius: 7px;
+                    background: item.has-hover ? Theme.hover : transparent;
+                    item := TouchArea { clicked => { root.picked(i); popup.close(); } }
+                    Text { x: 9px; width: parent.width - 36px; height: 100%; text: option; vertical-alignment: center; font-size: 13.5px; color: Theme.ink; overflow: elide; }
+                    if i == root.selected: Icon { size: 14px; x: parent.width - 23px; source: root.tick; }
+                }
+            }
+        }
+    }
+}
+
+/// Settings line: title and hint on the left, control on the right.
+export component Row inherits Rectangle {
+    in property <string> title;
+    in property <string> hint;
+    in property <bool> last;
+    min-height: layout.min-height;
+    layout := HorizontalLayout {
+        padding: 15px;
+        padding-left: 18px;
+        padding-right: 18px;
+        spacing: 20px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            Text { text: root.title; font-size: 14px; font-weight: 600; color: Theme.ink; wrap: word-wrap; }
+            if root.hint != "": Text { text: root.hint; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            HorizontalLayout { spacing: 8px; alignment: end; @children }
+        }
+    }
+    if !root.last: Rectangle { y: parent.height - 1px; height: 1px; x: 18px; width: parent.width - 36px; background: Theme.line; }
+}
+
+export component Card inherits Rectangle {
+    background: Theme.card;
+    border-radius: 13px;
+    border-width: 1px;
+    border-color: Theme.line;
+    VerticalLayout { @children }
+}
+
+export component Heading inherits Text {
+    font-size: 27px;
+    font-weight: 600;
+    color: Theme.ink;
+}
+
+export component Label inherits Text {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: Theme.muted;
+}
+
+/// Cream banner with a serif headline, like the top of every page.
+export component Banner inherits Rectangle {
+    in property <string> title;
+    in property <string> body;
+    border-radius: 15px;
+    background: Theme.banner;
+    border-width: 1px;
+    border-color: Theme.ink.with-alpha(5%);
+    VerticalLayout {
+        padding: 26px;
+        padding-left: 28px;
+        padding-right: 28px;
+        spacing: 8px;
+        Text { text: root.title; font-family: Theme.serif; font-size: 31px; font-weight: 500; color: Theme.ink; wrap: word-wrap; }
+        Text { text: root.body; font-size: 14px; color: Theme.soft; wrap: word-wrap; }
+        @children
+    }
+}
