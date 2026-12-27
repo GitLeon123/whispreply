@@ -23,23 +23,27 @@ dist.mkdir(exist_ok=True)
 exe = stage / "Whispreply.exe"
 shutil.copy(root / "target/release/whispreply.exe", exe)
 
-parts = ["Whispreply enthält die folgende Software Dritter.\n"]
+parts = ["Whispreply includes the following third-party software.\n"]
 for title, file in [
     ("whisper.cpp", "vendor/whisper.cpp/LICENSE"),
     ("llama.cpp / ggml", "vendor/llama.cpp/LICENSE"),
-    ("Schrift Figtree", "assets/fonts/Figtree-OFL.txt"),
-    ("Schrift EB Garamond", "assets/fonts/EBGaramond-OFL.txt"),
+    ("Figtree font", "assets/fonts/Figtree-OFL.txt"),
+    ("EB Garamond font", "assets/fonts/EBGaramond-OFL.txt"),
 ]:
     parts.append(f"{'=' * 70}\n{title}\n{'=' * 70}\n{(root / file).read_text(encoding='utf8')}")
-parts.append("=" * 70 + "\nSilero VAD (MIT, github.com/snakers4/silero-vad), Lucide-Symbole (ISC, lucide.dev)\n" + "=" * 70)
-parts.append("Rust-Pakete:\n" + "\n".join(sorted(f"{p['name']} {p['version']}: {p['license'] or 'siehe Projekt'} {p['repository'] or ''}" for p in meta["packages"] if p["name"] != "whispreply")))
-(stage / "Lizenzen.txt").write_text("\n\n".join(parts), encoding="utf-8-sig")
+parts.append("=" * 70 + "\nSilero VAD (MIT, github.com/snakers4/silero-vad), Lucide icons (ISC, lucide.dev)\n" + "=" * 70)
+parts.append("Rust packages\n" + "\n".join(sorted(f"{p['name']} {p['version']}: {p['license'] or 'see project'} {p['repository'] or ''}" for p in meta["packages"] if p["name"] != "whispreply")))
+(stage / "Licenses.txt").write_text("\n\n".join(parts), encoding="utf-8-sig")
 
 portable = dist / f"Whispreply-{version}-Portable.zip"
-note = "Solange diese Datei neben Whispreply.exe liegt, landen Einstellungen, Verlauf und Modelle im Ordner \"Daten\" daneben.\nNur der Mistral-API-Key bleibt in der Windows-Anmeldeinformationsverwaltung.\n"
+note = (
+    'Keep this file next to Whispreply.exe to use portable mode.\n'
+    'The "Daten" folder next to the executable holds your settings, usage statistics, logs, downloaded models and any saved dictation history.\n'
+    'Your Mistral API key stays in Windows Credential Manager on this PC.\n'
+)
 with zipfile.ZipFile(portable, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     z.write(exe, "Whispreply/Whispreply.exe")
-    z.write(stage / "Lizenzen.txt", "Whispreply/Lizenzen.txt")
+    z.write(stage / "Licenses.txt", "Whispreply/Licenses.txt")
     z.writestr("Whispreply/portable.txt", "\ufeff" + note)
 
 setup = dist / f"Whispreply-{version}-Setup.exe"

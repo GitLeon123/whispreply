@@ -46,7 +46,7 @@ Section
   !insertmacro CloseApp
   SetOutPath "$INSTDIR"
   File "${STAGE}\Whispreply.exe"
-  File "${STAGE}\Lizenzen.txt"
+  File "${STAGE}\Licenses.txt"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\Whispreply.lnk" "$INSTDIR\Whispreply.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "Whispreply"
@@ -63,7 +63,8 @@ SectionEnd
 Section "Uninstall"
   !insertmacro CloseApp
   Delete "$INSTDIR\Whispreply.exe"
-  Delete "$INSTDIR\Lizenzen.txt"
+  Delete "$INSTDIR\Licenses.txt"
+  Delete "$INSTDIR\Lizenzen.txt" ; left by versions up to 1.1.0
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\Whispreply.lnk"
