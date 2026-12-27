@@ -74,7 +74,7 @@ Section "Uninstall"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Whispreply"
   ${EndIf}
   DeleteRegKey HKCU "${KEY}"
-  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Auch Einstellungen, Verlauf und geladene Modelle löschen?" /SD IDNO IDNO keep
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Auch Einstellungen, Statistiken, alten Verlauf und geladene Modelle löschen?" /SD IDNO IDNO keep
     RMDir /r "$APPDATA\Whispreply"
     RMDir /r "$LOCALAPPDATA\Whispreply"
   keep:

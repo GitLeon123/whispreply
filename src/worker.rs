@@ -34,7 +34,6 @@ pub struct Output {
 
 pub struct Reply {
     pub id: u64,
-    pub app: String,
     pub seconds: f32,
     /// `Ok(None)` = no speech in the recording.
     pub result: Result<Option<Output>, String>,
@@ -218,7 +217,7 @@ fn run(rx: Receiver<Job>, reply: impl Fn(Reply)) {
             Ok(Job::Prepare(s)) => m.prepare(&s),
             Ok(Job::Run(r)) => {
                 let result = m.process(&r);
-                reply(Reply { id: r.id, app: r.app, seconds: r.pcm.len() as f32 / audio::RATE as f32, result });
+                reply(Reply { id: r.id, seconds: r.pcm.len() as f32 / audio::RATE as f32, result });
             }
             Err(RecvTimeoutError::Timeout) => m = Models::default(),
             Err(RecvTimeoutError::Disconnected) => return,

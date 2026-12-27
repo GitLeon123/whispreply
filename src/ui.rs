@@ -1,10 +1,10 @@
 //! Main window, tray icon and everything that connects them to the settings.
 use crate::controller::{Controller, Event, Shared, Ui};
-use crate::history::{local_day, History};
 use crate::hotkey::{self, chord_name, chord_ok};
 use crate::overlay::{self, Cmd, Overlay};
 use crate::settings::*;
-use crate::{audio, engine, models, worker};
+use crate::stats::{self, Stats};
+use crate::{audio, engine, mistral, models, worker};
 use slint::{ComponentHandle, Model as _, ModelRc, SharedString, VecModel, Weak};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -24,7 +24,6 @@ const LANGUAGES: [(&str, &str); 16] = [
     ("es", "Spanisch"), ("pt", "Portugiesisch"), ("nl", "Niederländisch"), ("pl", "Polnisch"), ("cs", "Tschechisch"),
     ("hu", "Ungarisch"), ("hr", "Kroatisch"), ("tr", "Türkisch"), ("ru", "Russisch"), ("uk", "Ukrainisch"), ("ja", "Japanisch"),
 ];
-const HISTORY_SHOWN: usize = 150;
 const DEFAULT_MIC: &str = "Standardmikrofon";
 
 type Downloads = Arc<Mutex<HashMap<&'static str, DownloadState>>>;
@@ -62,8 +61,30 @@ fn thousands(n: u64) -> String {
     out
 }
 
+fn duration_text(seconds: f64) -> String {
+    let s = seconds.round() as u64;
+    match s {
+        0 if seconds > 0.0 => "< 1 Sek.".into(),
+        0..60 => format!("{s} Sek."),
+        60..3600 if s % 60 == 0 => format!("{} Min.", s / 60),
+        60..3600 => format!("{} Min. {} Sek.", s / 60, s % 60),
+        _ => {
+            let minutes = (seconds / 60.0).round() as u64;
+            let hours = thousands(minutes / 60);
+            if minutes % 60 == 0 { format!("{hours} Std.") } else { format!("{hours} Std. {} Min.", minutes % 60) }
+        }
+    }
+}
+
 fn size_text(bytes: u64) -> String {
     if bytes >= 1_000_000_000 { format!("{:.1} GB", bytes as f64 / 1e9).replace('.', ",") } else { format!("{} MB", bytes / 1_000_000) }
+}
+
+/// Names, selected index and note. A model entered by hand in settings.json is listed last.
+fn choices(all: &[mistral::Model], id: &str) -> (ModelRc<SharedString>, i32, SharedString) {
+    let i = all.iter().position(|m| m.id == id);
+    let own = i.is_none().then(|| id.into());
+    (list(all.iter().map(|m| m.name.into()).chain(own)), i.unwrap_or(all.len()) as i32, i.map_or("Aus settings.json", |i| all[i].note).into())
 }
 
 impl Ctx {
@@ -128,6 +149,14 @@ impl Ctx {
         st.set_snippets(ModelRc::new(VecModel::from_iter(
             s.snippets.iter().map(|s| SnippetItem { trigger: (&s.trigger).into(), text: (&s.text).into() }),
         )));
+        let (names, i, note) = choices(&mistral::SPEECH, &s.mistral_speech_model);
+        st.set_mistral_speech_models(names);
+        st.set_mistral_speech_model(i);
+        st.set_mistral_speech_note(note);
+        let (names, i, note) = choices(&mistral::TEXT, &s.mistral_text_model);
+        st.set_mistral_text_models(names);
+        st.set_mistral_text_model(i);
+        st.set_mistral_text_note(note);
         let active = s.speech_model.clone();
         drop(sh);
         self.show_models(&app, &active);
@@ -164,42 +193,19 @@ impl Ctx {
         st.set_text_model(item(&models::TEXT));
     }
 
-    fn show_history(&self) {
-        use chrono::{Datelike, Local, TimeZone};
+    fn show_stats(&self) {
         let Some(app) = self.app.upgrade() else { return };
         let st = app.global::<Store>();
         let sh = self.shared.lock().unwrap();
-        let h = &sh.history;
-        let today = local_day(chrono::Utc::now().timestamp());
-        let streak = h.streak(today);
+        let stats = &sh.stats;
+        let streak = stats.streak(stats::today());
         st.set_streak(if streak == 1 { "1 Tag".into() } else { format!("{streak} Tage").into() });
-        st.set_words(format!("{} Wörter", thousands(h.total_words)).into());
-        st.set_wpm(format!("{} WpM", h.wpm()).into());
-        const MONTHS: [&str; 12] = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
-        let shown: Vec<_> = h.entries.iter().enumerate().rev().take(HISTORY_SHOWN).collect();
-        let items = shown.iter().enumerate().map(|(i, (id, e))| {
-            let day = local_day(e.time);
-            let t = Local.timestamp_opt(e.time, 0).single().unwrap_or_else(Local::now);
-            let first = i == 0 || local_day(shown[i - 1].1.time) != day;
-            HistoryItem {
-                id: *id as i32,
-                day: if !first {
-                    "".into()
-                } else if day == today {
-                    "Heute".into()
-                } else if day == today - 1 {
-                    "Gestern".into()
-                } else {
-                    format!("{}. {} {}", t.day(), MONTHS[t.month0() as usize], t.year()).into()
-                },
-                time: t.format("%H:%M").to_string().into(),
-                text: (&e.text).into(),
-                raw: (&e.raw).into(),
-                app: (&e.app).into(),
-                last: shown.get(i + 1).is_none_or(|n| local_day(n.1.time) != day),
-            }
-        });
-        st.set_history(ModelRc::new(VecModel::from_iter(items)));
+        st.set_words(thousands(stats.total_words).into());
+        st.set_wpm(stats.wpm());
+        st.set_keyboard_wpm(stats::KEYBOARD_WPM as i32);
+        st.set_recording_time(duration_text(stats.total_seconds).into());
+        st.set_typing_time(stats.typing_seconds().map(duration_text).unwrap_or_default().into());
+        st.set_saved_time(stats.saved_seconds().map(duration_text).unwrap_or_default().into());
     }
 
     fn show_microphones(&self) {
@@ -290,7 +296,7 @@ impl Ctx {
         st.set_key_status("".into());
         let ctx = self.clone();
         std::thread::spawn(move || {
-            let check = crate::mistral::check_key(&key);
+            let check = mistral::check_key(&key);
             ctx.on_ui(move |ctx, app| {
                 let st = app.global::<Store>();
                 st.set_key_busy(false);
@@ -387,23 +393,17 @@ impl Ctx {
                 s.snippets.remove(i as usize);
             }
         }));
-        on!(on_copy, |ctx, t| ctx.toast(if crate::insert::copy(&t) { "Kopiert" } else { "Zwischenablage ist blockiert" }));
-        on!(on_delete_history, |ctx, id| {
-            {
-                let mut s = ctx.shared.lock().unwrap();
-                if (id as usize) < s.history.entries.len() {
-                    s.history.entries.remove(id as usize);
-                    s.history.save();
-                }
-            }
-            ctx.show_history();
-        });
     }
 
     fn set_int(&self, name: &str, i: i32) {
         let level = [Cleanup::Off, Cleanup::Light, Cleanup::Medium, Cleanup::Strong][i.clamp(0, 3) as usize];
         let tone = [Tone::Formal, Tone::Casual, Tone::VeryCasual][i.clamp(0, 2) as usize];
         let mic = self.app.upgrade().and_then(|a| a.global::<Store>().get_microphones().row_data(i as usize)).unwrap_or_default();
+        let pick = |all: &[mistral::Model], id: &mut String| {
+            if let Some(m) = all.get(i as usize) {
+                *id = m.id.into();
+            }
+        };
         self.change(|s| match name {
             "engine" => s.engine = if i == 1 { Engine::Mistral } else { Engine::Local },
             "device" => s.device = if i == 1 { Device::Cpu } else { Device::Auto },
@@ -414,6 +414,8 @@ impl Ctx {
             "tone-other" => s.tone_other = tone,
             "theme" => s.theme = [Theme::System, Theme::Light, Theme::Dark][i.clamp(0, 2) as usize],
             "language" => s.language = LANGUAGES[(i as usize).min(LANGUAGES.len() - 1)].0.into(),
+            "mistral-speech-model" => pick(&mistral::SPEECH, &mut s.mistral_speech_model),
+            "mistral-text-model" => pick(&mistral::TEXT, &mut s.mistral_text_model),
             "microphone" => s.microphone = if i == 0 { String::new() } else { mic.to_string() },
             _ => {}
         });
@@ -522,7 +524,7 @@ fn apply_glass(app: &App) {
 fn show_window(ctx: &Ctx, app: &App) {
     ctx.apply_theme();
     ctx.show_settings();
-    ctx.show_history();
+    ctx.show_stats();
     ctx.show_microphones();
     let _ = app.show();
     app.window().set_minimized(false);
@@ -573,7 +575,7 @@ fn tray(ctx: &Ctx) -> Result<tray_icon::TrayIcon, String> {
 }
 
 pub fn run(hidden: bool, show_event: HANDLE) -> Result<(), Box<dyn std::error::Error>> {
-    let shared = Arc::new(Mutex::new(Shared { settings: Settings::load(), key: load_api_key(), history: History::load() }));
+    let shared = Arc::new(Mutex::new(Shared { settings: Settings::load(), key: load_api_key(), stats: Stats::load() }));
     let app = App::new()?;
     let (tx, rx) = channel();
 
@@ -597,7 +599,7 @@ pub fn run(hidden: bool, show_event: HANDLE) -> Result<(), Box<dyn std::error::E
 
     let (c1, c2, c3) = (ctx.clone(), ctx.clone(), ctx.clone());
     let ui = Ui {
-        history_changed: Box::new(move || c1.on_ui(|ctx, _| ctx.show_history())),
+        stats_changed: Box::new(move || c1.on_ui(|ctx, _| ctx.show_stats())),
         show_setup: Box::new(move || {
             c2.on_ui(|ctx, app| {
                 app.set_page(0);
@@ -660,5 +662,11 @@ mod tests {
         assert_eq!(super::thousands(1_234_567), "1.234.567");
         assert_eq!(super::thousands(12), "12");
         assert_eq!(super::size_text(2_147_023_008), "2,1 GB");
+        assert_eq!(super::duration_text(0.0), "0 Sek.");
+        assert_eq!(super::duration_text(59.6), "1 Min.");
+        assert_eq!(super::duration_text(129.3), "2 Min. 9 Sek.");
+        assert_eq!(super::duration_text(0.25), "< 1 Sek.");
+        assert_eq!(super::duration_text(7199.8), "2 Std.");
+        assert_eq!(super::duration_text(7320.0), "2 Std. 2 Min.");
     }
 }

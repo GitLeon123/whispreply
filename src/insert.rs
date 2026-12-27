@@ -99,24 +99,18 @@ impl Drop for Clipboard {
     }
 }
 
-fn set_text(c: &Clipboard, text: &str, private: bool) -> bool {
+fn set_text(c: &Clipboard, text: &str) -> bool {
     let utf16: Vec<u8> = text.replace("\r\n", "\n").replace('\n', "\r\n").encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
     unsafe {
         if EmptyClipboard().is_err() {
             return false;
         }
-        if private {
-            // Keep the temporary entry out of the Win+V history and cloud clipboard.
-            c.put(RegisterClipboardFormatW(w!("ExcludeClipboardContentFromMonitorProcessing")), &[0]);
-            c.put(RegisterClipboardFormatW(w!("CanIncludeInClipboardHistory")), &[0; 4]);
-            c.put(RegisterClipboardFormatW(w!("CanUploadToCloudClipboard")), &[0; 4]);
-        }
+        // Keep the temporary entry out of the Win+V history and cloud clipboard.
+        c.put(RegisterClipboardFormatW(w!("ExcludeClipboardContentFromMonitorProcessing")), &[0]);
+        c.put(RegisterClipboardFormatW(w!("CanIncludeInClipboardHistory")), &[0; 4]);
+        c.put(RegisterClipboardFormatW(w!("CanUploadToCloudClipboard")), &[0; 4]);
     }
     c.put(CF_UNICODETEXT, &utf16)
-}
-
-pub fn copy(text: &str) -> bool {
-    Clipboard::open().is_some_and(|c| set_text(&c, text, false))
 }
 
 /// Waits until the hotkey is released so that Ctrl+V is not turned into Ctrl+Win+V.
@@ -140,7 +134,7 @@ pub fn paste(text: &str) -> Result<(), String> {
     let (saved, seq) = {
         let c = Clipboard::open().ok_or(busy)?;
         let saved = c.save();
-        if !set_text(&c, text, true) {
+        if !set_text(&c, text) {
             return Err(busy.into());
         }
         drop(c);

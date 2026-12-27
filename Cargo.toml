@@ -1,6 +1,6 @@
 [package]
 name = "whispreply"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2021"
 build = "build.rs"
 description = "Push-to-talk dictation for Windows with local Whisper or the Mistral API"

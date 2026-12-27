@@ -126,8 +126,8 @@ impl Default for Settings {
             autostart: false,
             dictionary: vec![],
             snippets: vec![],
-            mistral_speech_model: "voxtral-mini-latest".into(),
-            mistral_text_model: "mistral-small-latest".into(),
+            mistral_speech_model: crate::mistral::SPEECH[0].id.into(),
+            mistral_text_model: crate::mistral::TEXT[0].id.into(),
             other: BTreeMap::new(),
         }
     }
@@ -168,11 +168,20 @@ impl Settings {
     pub fn load() -> Self {
         let path = config_dir().join("settings.json");
         let Ok(text) = fs::read_to_string(&path) else { return Self::default() };
-        serde_json::from_str(&text).unwrap_or_else(|e| {
+        let mut s: Self = serde_json::from_str(&text).unwrap_or_else(|e| {
             crate::log(&format!("settings.json unreadable, starting with defaults: {e}"));
             let _ = fs::copy(&path, path.with_extension("broken.json"));
             Self::default()
-        })
+        });
+        s.upgrade();
+        s
+    }
+
+    /// Default up to version 1.1, Mistral switches it off on 30 April 2027.
+    fn upgrade(&mut self) {
+        if self.mistral_speech_model == "voxtral-mini-latest" {
+            self.mistral_speech_model = Self::default().mistral_speech_model;
+        }
     }
 
     pub fn save(&self) {
@@ -234,5 +243,22 @@ pub fn set_autostart(on: bool) {
         } else {
             let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, w!("Whispreply"));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn retired_speech_model_is_replaced() {
+        let load = |id: &str| {
+            let mut s: Settings = serde_json::from_str(&format!(r#"{{"mistral_speech_model":"{id}"}}"#)).unwrap();
+            s.upgrade();
+            s.mistral_speech_model
+        };
+        assert_eq!(load("voxtral-mini-latest"), "voxtral-mini-transcribe-3-1");
+        assert_eq!(load("voxtral-small-transcribe-3-1"), "voxtral-small-transcribe-3-1");
+        assert_eq!(load("something-else"), "something-else");
     }
 }

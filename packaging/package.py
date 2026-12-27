@@ -38,7 +38,8 @@ parts.append("Rust packages\n" + "\n".join(sorted(f"{p['name']} {p['version']}: 
 portable = dist / f"Whispreply-{version}-Portable.zip"
 note = (
     'Keep this file next to Whispreply.exe to use portable mode.\n'
-    'The "Daten" folder next to the executable holds your settings, usage statistics, logs, downloaded models and any saved dictation history.\n'
+    'The "Daten" folder next to the executable holds your settings, usage statistics, logs and downloaded models.\n'
+    'If upgrading from 1.1.0 or earlier, keep Daten until stats.json appears there. You can then remove history.json if you no longer need the old transcripts.\n'
     'Your Mistral API key stays in Windows Credential Manager on this PC.\n'
 )
 with zipfile.ZipFile(portable, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:

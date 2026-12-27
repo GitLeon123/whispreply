@@ -39,7 +39,7 @@ export component NavItem inherits Rectangle {
     in property <string> label;
     in property <bool> active;
     callback clicked <=> touch.clicked;
-    height: 36px;
+    height: 42px;
     border-radius: 9px;
     background: active ? Theme.nav-active : touch.has-hover ? Theme.nav-hover : transparent;
     border-width: 1px;
@@ -56,7 +56,7 @@ export component NavItem inherits Rectangle {
             alignment: center;
             Icon { source: root.icon; colorize: root.active ? Theme.ink : Theme.muted; }
         }
-        Text { text: root.label; vertical-alignment: center; font-size: 14px; font-weight: root.active ? 600 : 500; color: root.active ? Theme.ink : Theme.soft; }
+        Text { text: root.label; vertical-alignment: center; font-size: 15px; font-weight: root.active ? 600 : 500; color: root.active ? Theme.ink : Theme.soft; }
     }
 }
 
@@ -251,7 +251,7 @@ export component Row inherits Rectangle {
     in property <bool> last;
     min-height: layout.min-height;
     layout := HorizontalLayout {
-        padding: 15px;
+        padding: 17px;
         padding-left: 18px;
         padding-right: 18px;
         spacing: 20px;
@@ -259,8 +259,8 @@ export component Row inherits Rectangle {
             alignment: center;
             spacing: 3px;
             horizontal-stretch: 1;
-            Text { text: root.title; font-size: 14px; font-weight: 600; color: Theme.ink; wrap: word-wrap; }
-            if root.hint != "": Text { text: root.hint; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
+            Text { text: root.title; font-size: 15px; font-weight: 600; color: Theme.ink; wrap: word-wrap; }
+            if root.hint != "": Text { text: root.hint; font-size: 13.5px; color: Theme.muted; wrap: word-wrap; }
         }
         VerticalLayout {
             alignment: center;
@@ -280,13 +280,13 @@ export component Card inherits Rectangle {
 }
 
 export component Heading inherits Text {
-    font-size: 27px;
+    font-size: 30px;
     font-weight: 600;
     color: Theme.ink;
 }
 
 export component Label inherits Text {
-    font-size: 12.5px;
+    font-size: 14px;
     font-weight: 600;
     color: Theme.muted;
 }
@@ -295,6 +295,8 @@ export component Label inherits Text {
 export component Banner inherits Rectangle {
     in property <string> title;
     in property <string> body;
+    in property <bool> waveform;
+    private property <bool> show-wave: waveform && self.width > 680px;
     border-radius: 15px;
     background: Theme.banner;
     border-width: 1px;
@@ -302,10 +304,25 @@ export component Banner inherits Rectangle {
     VerticalLayout {
         padding: 26px;
         padding-left: 28px;
-        padding-right: 28px;
+        padding-right: root.show-wave ? 188px : 28px;
         spacing: 8px;
         Text { text: root.title; font-family: Theme.serif; font-size: 31px; font-weight: 500; color: Theme.ink; wrap: word-wrap; }
-        Text { text: root.body; font-size: 14px; color: Theme.soft; wrap: word-wrap; }
+        Text { text: root.body; font-size: 15px; color: Theme.soft; wrap: word-wrap; }
         @children
+    }
+    if root.show-wave: HorizontalLayout {
+        x: root.width - 164px;
+        width: 130px;
+        alignment: center;
+        spacing: 4px;
+        for amplitude in [14, 28, 46, 26, 62, 92, 54, 36, 74, 50, 25, 40, 22, 12]: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 5px;
+                height: amplitude * 1px;
+                border-radius: 3px;
+                background: Theme.accent.with-alpha(0.25 + amplitude / 130);
+            }
+        }
     }
 }

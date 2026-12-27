@@ -7,7 +7,6 @@ mod controller;
 mod engine;
 mod facts;
 mod prompts;
-mod history;
 mod hotkey;
 mod insert;
 mod mistral;
@@ -15,6 +14,7 @@ mod models;
 mod overlay;
 mod settings;
 mod sound;
+mod stats;
 mod ui;
 mod worker;
 

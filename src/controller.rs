@@ -1,10 +1,10 @@
 //! Ties hotkey, microphone, worker, overlay and window together.
 use crate::audio::Recorder;
-use crate::history::{Entry, History};
 use crate::hotkey::{self, Key};
 use crate::overlay::{Click, Cmd, Overlay};
 use crate::cleanup::{self, AppKind};
 use crate::settings::{Cleanup, Engine, Settings};
+use crate::stats::{self, Stats};
 use crate::worker::{Job, Reply, Request};
 use crate::{insert, models, sound};
 use std::sync::atomic::Ordering;
@@ -21,7 +21,7 @@ pub enum Event {
 pub struct Shared {
     pub settings: Settings,
     pub key: String,
-    pub history: History,
+    pub stats: Stats,
 }
 
 impl Shared {
@@ -36,7 +36,7 @@ impl Shared {
 
 /// What the controller needs from the main window.
 pub struct Ui {
-    pub history_changed: Box<dyn Fn() + Send>,
+    pub stats_changed: Box<dyn Fn() + Send>,
     pub show_setup: Box<dyn Fn() + Send>,
     pub hotkey_captured: Box<dyn Fn(Vec<u16>) + Send>,
 }
@@ -69,11 +69,13 @@ pub struct Controller {
     /// Finished while the user was already speaking again.
     waiting: Vec<Reply>,
     last_insert: Option<(isize, Instant)>,
+    /// For inserting it again. Only in memory, never on disk.
+    last_text: Option<String>,
 }
 
 impl Controller {
     pub fn new(shared: Arc<Mutex<Shared>>, overlay: Overlay, worker: Sender<Job>, ui: Ui) -> Self {
-        Self { shared, overlay, worker, ui, recording: None, last_tap: None, next_id: 1, cancelled: 0, running: 0, waiting: vec![], last_insert: None }
+        Self { shared, overlay, worker, ui, recording: None, last_tap: None, next_id: 1, cancelled: 0, running: 0, waiting: vec![], last_insert: None, last_text: None }
     }
 
     pub fn run(mut self, rx: Receiver<Event>) {
@@ -145,8 +147,7 @@ impl Controller {
             }
             Key::Escape => self.cancel(),
             Key::PasteLast => {
-                let last = self.shared.lock().unwrap().history.entries.last().map(|e| e.text.clone());
-                match last {
+                match self.last_text.clone() {
                     Some(t) => self.paste(&t),
                     None => self.notice("Noch kein Diktat vorhanden"),
                 }
@@ -234,15 +235,14 @@ impl Controller {
             Err(e) => self.notice(&e),
             Ok(None) => self.notice("Nichts verstanden – stimmt das Mikrofon?"),
             Ok(Some(o)) => {
-                // Save first: the text is in the history even if inserting fails.
-                self.shared.lock().unwrap().history.add(Entry {
-                    time: chrono::Utc::now().timestamp(),
-                    text: o.text.clone(),
-                    raw: o.raw,
-                    app: r.app,
-                    seconds: r.seconds,
-                });
-                (self.ui.history_changed)();
+                {
+                    let mut s = self.shared.lock().unwrap();
+                    s.stats.add(&o.text, r.seconds, stats::today());
+                    s.stats.save();
+                }
+                (self.ui.stats_changed)();
+                // Keep it first: it can be inserted again even if inserting fails now.
+                self.last_text = Some(o.text.clone());
                 self.paste(&o.text);
                 if let Some(n) = o.note {
                     self.notice(&n);
